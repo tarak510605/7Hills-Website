@@ -1,0 +1,45 @@
+{
+  "categories": [
+    {
+      "slug": "paper-cups",
+      "name": "Paper cups",
+      "kind": "cup",
+      "description": "Single, double and ripple wall paper cups."
+    }
+  ],
+  "products": [
+    {
+      "category": "paper-cups",
+      "slug": "150ml-coffee-cup",
+      "name": "150 ml Coffee Cup",
+      "short_description": "A standard cup for coffee and tea.",
+      "description": "Write a few plain sentences about the cup here.",
+      "capacity_ml": 150,
+      "gsm": 210,
+      "wall_type": "single",
+      "material": "PE-coated paperboard",
+      "color": "White",
+      "print_type": "plain",
+      "temperature": "hot",
+      "usage_tags": ["tea", "coffee"],
+      "top_diameter_mm": 70,
+      "bottom_diameter_mm": 50,
+      "height_mm": 70,
+      "pieces_per_sleeve": 50,
+      "sleeves_per_carton": 20,
+      "moq": 1,
+      "moq_unit": "cartons",
+      "lead_time": "3–5 working days",
+      "price_mode": "request",
+      "price": null,
+      "price_unit": "per_1000",
+      "is_published": false,
+      "is_featured": false,
+      "specs": [{ "label": "Coating", "value": "Single PE" }],
+      "slabs": [],
+      "images": [
+        { "file": "150ml-coffee-cup.jpg", "alt": "150 ml white coffee cup" }
+      ]
+    }
+  ]
+}

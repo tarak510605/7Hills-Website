@@ -1,0 +1,321 @@
+@import "tailwindcss";
+
+/* ──────────────────────────────────────────────────────────────
+   7 Hills design tokens
+   Every colour, radius, shadow and type size used in the UI is
+   defined here. Components use these via Tailwind utilities
+   (bg-paper, text-ink, shadow-stack, rounded-card …).
+   See docs/DESIGN-SYSTEM.md for usage rules.
+   ────────────────────────────────────────────────────────────── */
+@theme {
+  /* Board: the coated paperboard cups are made from. Cool, not cream. */
+  --color-paper: #f5f6f1;
+  --color-paper-deep: #e9ebe3;
+  --color-card: #ffffff;
+  /* Kraft: the brown board, used as a material surface, never as text. */
+  --color-kraft: #c6a67a;
+  --color-kraft-deep: #8f7350;
+  --color-line: #dcdfd5;
+  --color-line-strong: #b9beb1;
+  /* Form control borders: ≥ 3:1 against board and white (WCAG 1.4.11) */
+  --color-control: #7c8578;
+
+  /* Ink (text) */
+  --color-ink: #17201b;
+  --color-ink-soft: #4a554e;
+  --color-ink-muted: #5a645d;
+
+  /* Hill green, from the 7 Hills logo. Primary actions, headings on dark. */
+  --color-forest: #1f4d33;
+  --color-forest-hover: #286040;
+  /* Leaf: the lighter logo green. Die-line strokes and marks (graphics only). */
+  --color-moss: #3d8a3c;
+
+  /* The one accent: hill yellow, the yellow-green line in the logo.
+     Fills only (with ink or green text on it), never text on light backgrounds. */
+  --color-hill: #d2da3a;
+  --color-hill-soft: #eef1bf;
+  /* Olive dark enough for text on board (6.3:1) */
+  --color-hill-ink: #55600f;
+
+  /* Feedback */
+  --color-success: #2f6b3f;
+  --color-danger: #a1321f;
+  --color-danger-soft: #f6ddd6;
+  --color-warning-soft: #f3f4d6;
+
+  /* Typography: one family, Archivo. Condensed heavy for display (shipping-mark
+     feel), normal width for reading. */
+  --font-display: var(--font-archivo), "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Grows with width, but also stays short enough that the home hero fits on
+     short laptop screens (about 600 px tall) without being cut off. */
+  --text-display: clamp(2.4rem, min(1.5rem + 4.6vw, 1rem + 6.4vh), 5.1rem);
+  --text-display--line-height: 0.95;
+  --text-h1: clamp(2.2rem, 1.5rem + 2.9vw, 3.9rem);
+  --text-h1--line-height: 1;
+  --text-h2: clamp(1.8rem, 1.35rem + 1.8vw, 2.85rem);
+  --text-h2--line-height: 1.04;
+  --text-h3: clamp(1.2rem, 1.08rem + 0.5vw, 1.5rem);
+  --text-h3--line-height: 1.15;
+  --text-lead: clamp(1.06rem, 1rem + 0.3vw, 1.22rem);
+  --text-lead--line-height: 1.55;
+
+  /* Radii: cut board has near-square corners. Pills only for status chips. */
+  --radius-chip: 999px;
+  --radius-control: 6px;
+  --radius-card: 6px;
+  --radius-panel: 10px;
+
+  /* Depth comes from borders, not shadows. Overlays keep one soft shadow. */
+  --shadow-stack: 0 0 0 1px var(--color-line);
+  --shadow-lift: 0 0 0 1px var(--color-line-strong);
+  --shadow-soft: 0 18px 40px -18px rgb(23 32 27 / 0.35);
+  --shadow-inset: none;
+
+  /* Motion */
+  --ease-paper: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-ridge-draw: ridge-draw 1.6s var(--ease-paper) both;
+
+  @keyframes ridge-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    scroll-padding-top: 5.5rem;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    font-stretch: 78%;
+    font-weight: 760;
+    letter-spacing: -0.012em;
+  }
+  /* Balanced wrapping costs extra layout passes: big headings only. */
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: var(--color-hill-soft);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-forest);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  /* Specs and prices always use tabular figures */
+  .tnum,
+  table,
+  [data-numeric] {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .container-page {
+    width: 100%;
+    max-width: 78rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+  @media (min-width: 640px) {
+    .container-page {
+      padding-inline: 1.5rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .container-page {
+      padding-inline: 2.5rem;
+    }
+  }
+
+  /* A small sentence-case label, used only where it adds information. */
+  .eyebrow {
+    font-family: var(--font-sans);
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-hill-ink);
+  }
+
+  /* Board card: white stock, 1px edge, near-square corners. Hover only darkens the edge. */
+  .paper-card {
+    position: relative;
+    background: var(--color-card);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-stack);
+    transition: box-shadow 0.2s ease;
+  }
+  @media (hover: hover) {
+    .paper-card[data-interactive]:hover {
+      box-shadow: 0 0 0 1px var(--color-forest);
+    }
+  }
+
+  .prose-paper {
+    color: var(--color-ink-soft);
+    font-size: 1.05rem;
+    line-height: 1.75;
+  }
+  .prose-paper h2 {
+    color: var(--color-ink);
+    font-size: var(--text-h3);
+    margin-top: 2.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .prose-paper h3 {
+    color: var(--color-ink);
+    font-size: 1.15rem;
+    margin-top: 1.75rem;
+    margin-bottom: 0.5rem;
+  }
+  .prose-paper p,
+  .prose-paper ul,
+  .prose-paper ol {
+    margin-bottom: 1rem;
+  }
+  .prose-paper ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  .prose-paper ol {
+    list-style: decimal;
+    padding-left: 1.25rem;
+  }
+  .prose-paper a {
+    color: var(--color-forest);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .prose-paper strong {
+    color: var(--color-ink);
+  }
+  .prose-paper .not-prose :is(h2, h3, p, ul, ol) {
+    margin: 0;
+  }
+  .prose-paper .not-prose :is(ul, ol) {
+    list-style: none;
+    padding: 0;
+  }
+}
+
+/* Admin dark theme: same tokens, re-mapped. Public site is light only. */
+html[data-admin-theme="dark"] .admin-root {
+  color-scheme: dark;
+  --color-paper: #151a17;
+  --color-paper-deep: #1d2420;
+  --color-card: #202823;
+  --color-line: #33403a;
+  --color-line-strong: #46554d;
+  --color-control: #6f8278;
+  --color-ink: #eef0ea;
+  --color-ink-soft: #c9cfc7;
+  --color-ink-muted: #a3ada5;
+  --color-forest: #7fb38a;
+  --color-forest-hover: #94c49e;
+  --color-hill-ink: #dfe57a;
+  --color-hill-soft: #343a1c;
+  --color-warning-soft: #33361d;
+  --color-danger: #ef8a76;
+  --color-danger-soft: #3b2420;
+  --color-success: #8fcf9c;
+  --shadow-stack: 0 0 0 1px var(--color-line);
+  --shadow-lift: 0 0 0 1px var(--color-line-strong);
+  /* Reverse logo: lighter line and letter colours on the dark panel. */
+  --logo-seven: #3dbb6a;
+  --logo-ridge: #9cc7b2;
+  --logo-olive: #b8cc5c;
+  --logo-letters: #cfe2d8;
+  background-color: var(--color-paper);
+  background-image: none;
+  color: var(--color-ink);
+}
+
+/* Hero die-line. The cutting-mat grid is drawn faintly. The drawing scales down
+   on phones and on short laptop screens, so its labels scale up to stay readable. */
+:root {
+  /* Home hero on the forest band: faint logo hill lines, shelf ruler ticks, muted labels */
+  --hero-ridge: color-mix(in srgb, var(--color-paper) 26%, var(--color-forest));
+  --hero-olive: color-mix(in srgb, var(--color-hill) 40%, var(--color-forest));
+  --hero-tick: color-mix(in srgb, var(--color-paper) 40%, transparent);
+  --hero-muted: color-mix(in srgb, var(--color-paper) 72%, transparent);
+  /* Light green for the logo's ridge line on the dark footer */
+  --footer-ridge: color-mix(in srgb, var(--color-paper) 55%, var(--color-moss));
+  --dieline-grid: color-mix(in srgb, var(--color-line) 55%, transparent);
+}
+/* Hero line-up labels: the drawing is about half size on phones. */
+@media (max-width: 639px) {
+  .lineup-ml { font-size: 27px; }
+  .lineup-oz { font-size: 20px; }
+}
+@media (max-width: 639px), (min-width: 1024px) and (max-height: 680px) {
+  .dieline-dim { font-size: 21px; }
+  .dieline-disc { font-size: 15px; }
+  .dieline-key { font-size: 17px; }
+}
+
+@layer utilities {
+  /* Skip layout/paint of off-screen blocks until they approach the viewport. */
+  .cv-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 900px;
+  }
+  .cv-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 480px;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

@@ -1,0 +1,31 @@
+# Netlify auto-detects Next.js and applies the OpenNext adapter (@netlify/plugin-nextjs).
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+# netlify/functions/keepalive.mts runs daily (schedule set in the file) to keep the
+# free Supabase project from pausing after 7 days without database activity.
+[functions]
+  directory = "netlify/functions"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+    X-Frame-Options = "SAMEORIGIN"
+    # HTTPS only, for a year. Netlify serves every site over HTTPS, so this is safe to send.
+    Strict-Transport-Security = "max-age=31536000"
+
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
