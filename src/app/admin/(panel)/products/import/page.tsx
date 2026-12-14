@@ -11,7 +11,7 @@ export default async function ImportPage() {
   return (
     <>
       <AdminHeader title="Import / export" lead="Add or update many products at once from a spreadsheet. Photos are added in the product editor." />
-      <Importer categories={categories.map((c) => ({ slug: c.slug, name: c.name }))} existingSlugs={[...products, ...deleted].map((p) => p.slug)} />
+      <Importer categories={categories.map((c) => ({ slug: c.slug, name: c.name }))} existingNames={[...products, ...deleted].map((p) => p.name)} />
     </>
   );
 }

@@ -63,5 +63,5 @@ export const enquiryList = {
 };
 
 export function defaultUnit(moqUnit: QtyUnit | undefined): QtyUnit {
-  return moqUnit ?? "cartons";
+  return moqUnit ?? "pieces";
 }

@@ -36,13 +36,16 @@ async function readFile(file: File): Promise<RawImportRow[]> {
   return toRaw(parsed.data.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === "string" ? v.replace(/^'(?=[=+\-@])/, "") : v]))));
 }
 
-export function Importer({ categories, existingSlugs }: { categories: Array<{ slug: string; name: string }>; existingSlugs: string[] }) {
+export function Importer({ categories, existingNames }: { categories: Array<{ slug: string; name: string }>; existingNames: string[] }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [checks, setChecks] = useState<ImportCheck[] | null>(null);
   const [fileName, setFileName] = useState("");
   const [busy, setBusy] = useState(false);
-  const existing = new Set(existingSlugs);
+  // Rows are matched to existing products by name (ignoring case and spaces at the ends).
+  const nameKey = (n: string) => n.trim().toLowerCase();
+  const existingSet = new Set(existingNames.map(nameKey));
+  const existing = { has: (name: string) => existingSet.has(nameKey(name)) };
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -57,8 +60,8 @@ export function Importer({ categories, existingSlugs }: { categories: Array<{ sl
         rows.slice(0, 1000).map((r, i) => {
           const c = checkImportRow(r, i + 2, categories);
           if (c.data) {
-            if (seen.has(c.data.slug)) return { ...c, data: null, errors: [`"${c.data.name}" appears more than once in this file.`] };
-            seen.add(c.data.slug);
+            if (seen.has(nameKey(c.data.name))) return { ...c, data: null, errors: [`"${c.data.name}" appears more than once in this file.`] };
+            seen.add(nameKey(c.data.name));
           }
           return c;
         }),
@@ -119,8 +122,12 @@ export function Importer({ categories, existingSlugs }: { categories: Array<{ sl
             Fill in the rest when you know it; the website only shows what&apos;s filled in.
           </p>
           <p>
-            <strong className="text-ink">Updating products:</strong> rows are matched by the web address (or by name when it&apos;s blank). Only cells that have
-            something in them change; blank cells and missing columns keep the current value. To clear a value, use the product editor.
+            <strong className="text-ink">New products</strong> go live on the website straight away. A price that&apos;s filled in is shown
+            exactly (per piece); with no price, the product shows &ldquo;Price on request&rdquo;.
+          </p>
+          <p>
+            <strong className="text-ink">Updating products:</strong> rows are matched to existing products by <strong className="text-ink">name</strong>. Only cells
+            that have something in them change; blank cells keep the current value. To rename a product or clear a value, use the product editor.
           </p>
           <ul className="grid gap-1 sm:grid-cols-2">
             {IMPORT_FIELDS.map((f) => (
@@ -146,8 +153,8 @@ export function Importer({ categories, existingSlugs }: { categories: Array<{ sl
             </div>
           </div>
           <p className="text-sm">
-            <span className="font-semibold text-success">{valid.length} ready</span> ({valid.filter((c) => c.data && existing.has(c.data.slug)).length} update existing,{" "}
-            {valid.filter((c) => c.data && !existing.has(c.data.slug)).length} new)
+            <span className="font-semibold text-success">{valid.length} ready</span> ({valid.filter((c) => c.data && existing.has(c.data.name)).length} update existing,{" "}
+            {valid.filter((c) => c.data && !existing.has(c.data.name)).length} new, going live)
             {invalid.length > 0 && <span className="font-semibold text-danger"> · {invalid.length} with problems (will be skipped)</span>}
           </p>
           <div className="max-h-[32rem] overflow-auto rounded-card border border-line bg-card">
@@ -167,7 +174,7 @@ export function Importer({ categories, existingSlugs }: { categories: Array<{ sl
                     <td className="px-3 py-2">
                       {c.data ? (
                         <span className="inline-flex items-center gap-1 text-success">
-                          <CheckCircle2 className="size-4" aria-hidden /> {existing.has(c.data.slug) ? "Update" : "New"}
+                          <CheckCircle2 className="size-4" aria-hidden /> {existing.has(c.data.name) ? "Update" : "New"}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-danger">
@@ -178,8 +185,8 @@ export function Importer({ categories, existingSlugs }: { categories: Array<{ sl
                     <td className="px-3 py-2 font-medium">{c.data?.name ?? "—"}</td>
                     <td className="px-3 py-2 text-ink-soft">
                       {c.data ? (
-                        existing.has(c.data.slug) ? (
-                          `Changes: ${c.provided.filter((k) => k !== "name" && k !== "category" && k !== "slug").map(importLabel).join(", ") || "nothing besides name and category"}`
+                        existing.has(c.data.name) ? (
+                          `Changes: ${c.provided.filter((k) => k !== "name" && k !== "category").map(importLabel).join(", ") || "nothing besides name and category"}`
                         ) : (
                           `${categories.find((x) => x.slug === c.data!.category)?.name ?? c.data.category}, ${c.data.capacity_ml ?? "–"} ml, ${c.data.gsm ?? "–"} GSM, ${c.data.price_mode === "request" ? "price on request" : `₹${c.data.price}`}`
                         )

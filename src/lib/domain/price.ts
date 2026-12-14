@@ -37,7 +37,25 @@ export interface PriceOptions {
   hideAllPrices?: boolean;
 }
 
-type PriceFields = Pick<Product, "price_mode" | "price" | "price_unit" | "slabs">;
+/** Pack sizes, used to turn a per-carton price into a per-piece one. */
+type PackFields = Partial<Pick<Product, "pieces_per_sleeve" | "sleeves_per_carton">>;
+type PriceFields = Pick<Product, "price_mode" | "price" | "price_unit" | "slabs"> & PackFields;
+
+/**
+ * The price of one piece, as a decimal string rounded to the paisa ("0.41").
+ * Prices saved per 1,000 or per carton are converted, so every price on the
+ * site reads "per piece". Null when it can't be worked out (a per-carton price
+ * without pack sizes).
+ */
+export function pricePerPiece(p: Pick<Product, "price" | "price_unit"> & PackFields): string | null {
+  if (!isValidMoney(p.price)) return null;
+  const per = p.price_unit === "per_piece" ? 1 : p.price_unit === "per_1000" ? 1000 : (p.pieces_per_sleeve ?? 0) * (p.sleeves_per_carton ?? 0);
+  if (!per) return null;
+  if (per === 1) return p.price.trim();
+  // Work in paise (and round once) to avoid float drift: 185 per 1,000 → 0.185 → ₹0.19.
+  const paise = Math.round(Number(((Number(p.price) * 100) / per).toFixed(6)));
+  return (paise / 100).toFixed(2);
+}
 
 const REQUEST: PriceView = {
   kind: "request",
@@ -46,20 +64,22 @@ const REQUEST: PriceView = {
 };
 
 /**
- * Decide what price block a product shows.
- * - "request" mode, a global hide, or a missing/invalid price → Price on request
- * - "show" → exact price; "from" → "From ₹…"
- * Slabs appear only when a price is visible, and only valid ones, sorted by quantity.
+ * Decide what price block a product shows. Every price that's filled in is shown
+ * exactly, per piece. A missing price, or the global hide switch, shows
+ * "Price on request". (The saved price display mode is no longer used.)
  */
 export function getPriceView(p: PriceFields, opts: PriceOptions = {}): PriceView {
-  if (opts.hideAllPrices || p.price_mode === "request" || !isValidMoney(p.price)) return REQUEST;
+  if (opts.hideAllPrices || !isValidMoney(p.price)) return REQUEST;
+  const piece = pricePerPiece(p);
   return {
     kind: "price",
-    prefix: p.price_mode === "from" ? "From" : null,
-    amount: formatINR(p.price),
-    unit: PRICE_UNIT_LABEL[p.price_unit],
+    prefix: null,
+    // Per piece everywhere; a per-carton price without pack sizes is shown as entered.
+    amount: formatINR(piece ?? p.price),
+    unit: piece != null ? PRICE_UNIT_LABEL.per_piece : PRICE_UNIT_LABEL[p.price_unit],
     tax: TAX_NOTE,
-    slabs: getSlabViews(p.slabs, p.price_unit),
+    // Quantity slabs are written in sleeves/cartons; hidden while the site works in pieces only.
+    slabs: [],
   };
 }
 
@@ -85,6 +105,6 @@ export function priceToText(view: PriceView): string {
 
 /** Structured data may only carry an offer when a concrete price is shown. */
 export function offerPrice(p: PriceFields, opts: PriceOptions = {}): string | null {
-  if (opts.hideAllPrices || p.price_mode === "request" || !isValidMoney(p.price)) return null;
-  return p.price;
+  if (opts.hideAllPrices || !isValidMoney(p.price)) return null;
+  return pricePerPiece(p);
 }

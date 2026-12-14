@@ -52,15 +52,15 @@ describe("bulk import row check", () => {
   const cats = [cups.slug, "paper-plates"];
   it("normalises friendly spreadsheet values", () => {
     const r = checkImportRow(
-      { name: "150 ml Cup", category: "Paper Cups", capacity_ml: "150", gsm: "210", wall_type: "Double", usage_tags: "Tea, Coffee", price_mode: "show", price: "₹1,250", price_unit: "per_1000", is_published: "Yes" },
+      { name: "150 ml Cup", category: "Paper Cups", capacity_ml: "150", gsm: "210", wall_type: "Double", usage_tags: "Tea, Coffee", price: "₹1.25" },
       2,
       cats,
     );
     expect(r.errors).toEqual([]);
-    expect(r.data).toMatchObject({ slug: "150-ml-cup", category: "paper-cups", wall_type: "double", usage_tags: ["tea", "coffee"], price: "1250", is_published: true });
+    expect(r.data).toMatchObject({ slug: "150-ml-cup", category: "paper-cups", wall_type: "double", usage_tags: ["tea", "coffee"], price: "1.25", price_unit: "per_piece", price_mode: "show", is_published: true });
   });
   it("reports clear errors", () => {
-    const r = checkImportRow({ name: "X", category: "mugs", gsm: "heavy", price_mode: "show" }, 5, cats);
+    const r = checkImportRow({ name: "X", category: "mugs", gsm: "heavy" }, 5, cats);
     expect(r.data).toBeNull();
     expect(r.errors.join(" ")).toMatch(/category/i);
     expect(r.errors.join(" ")).toMatch(/gsm/i);
@@ -73,26 +73,43 @@ describe("bulk import: friendly spreadsheet", () => {
     expect(importColumnFor("Product name *")).toBe("name");
     expect(importColumnFor("Size (ml)")).toBe("capacity_ml");
     expect(importColumnFor("capacity_ml")).toBe("capacity_ml");
-    expect(importColumnFor("Price per (1000 pieces / piece / carton)")).toBe("price_unit");
-    expect(importColumnFor("Show on website (yes / no)")).toBe("is_published");
-    expect(importColumnFor("Web address (leave blank for new products)")).toBe("slug");
+    expect(importColumnFor("Price per piece ₹ (excl. GST)")).toBe("price");
+    expect(importColumnFor("Minimum order (pieces)")).toBe("moq");
+    // Removed columns are ignored if an older file still has them.
+    expect(importColumnFor("Show on website (yes / no)")).toBeNull();
+    expect(importColumnFor("Show price as (exact / from / on request)")).toBeNull();
+    expect(importColumnFor("Web address (leave blank for new products)")).toBeNull();
     expect(importColumnFor("Something else")).toBeNull();
   });
   it("understands values as people type them", () => {
     const r = checkImportRow(
-      { name: "250 ml Ripple Cup", category: "Paper cups", wall_type: "Ripple wall", moq_unit: "carton", temperature: "Hot & cold", price: "3.40", price_unit: "per piece", price_mode: "from" },
+      { name: "250 ml Ripple Cup", category: "Paper cups", wall_type: "Ripple wall", temperature: "Hot & cold", price: "3.40" },
       2,
       cats,
     );
     expect(r.errors).toEqual([]);
-    expect(r.data).toMatchObject({ category: "paper-cups", wall_type: "ripple", moq_unit: "cartons", temperature: "both", price_unit: "per_piece", price_mode: "from" });
+    expect(r.data).toMatchObject({ category: "paper-cups", wall_type: "ripple", temperature: "both", price: "3.40", price_unit: "per_piece", price_mode: "show", print_type: "plain" });
   });
   it("needs only name and category, and works out the price display", () => {
     const bare = checkImportRow({ name: "7 inch Plate", category: "paper-plates" }, 2, cats);
     expect(bare.errors).toEqual([]);
-    expect(bare.data).toMatchObject({ price_mode: "request", price_unit: "per_1000", is_published: false, slug: "7-inch-plate" });
-    const priced = checkImportRow({ name: "7 inch Plate", category: "Paper plates", price: "0.95", price_unit: "piece" }, 3, cats);
+    // New products go live; with no price they show "Price on request".
+    expect(bare.data).toMatchObject({ price_mode: "request", price_unit: "per_piece", moq_unit: "pieces", is_published: true, slug: "7-inch-plate" });
+    const priced = checkImportRow({ name: "7 inch Plate", category: "Paper plates", price: "0.95" }, 3, cats);
     expect(priced.data).toMatchObject({ price_mode: "show", price: "0.95", price_unit: "per_piece" });
+  });
+  it("converts an older file's price per 1,000 and minimum order in cartons to pieces", () => {
+    expect(importColumnFor("Price per (1000 pieces / piece / carton)")).toBe("price_unit");
+    const r = checkImportRow(
+      { name: "150 ml Coffee Cup", category: "Paper cups", price: "410", price_unit: "1000 pieces", moq: "2", moq_unit: "cartons", pieces_per_sleeve: "50", sleeves_per_carton: "20" },
+      2,
+      cats,
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.data).toMatchObject({ price: "0.41", price_unit: "per_piece", moq: 2000, moq_unit: "pieces" });
+    const noPacks = checkImportRow({ name: "Cup", category: "Paper cups", price: "2100", price_unit: "carton" }, 3, cats);
+    expect(noPacks.data).toBeNull();
+    expect(noPacks.errors.join(" ")).toMatch(/price per piece/i);
   });
   it("lists only the cells that were filled, so updates leave the rest alone", () => {
     const r = checkImportRow({ name: "150 ml Coffee Cup", category: "Paper cups", price: "410", gsm: "", height_mm: "  " }, 2, cats);

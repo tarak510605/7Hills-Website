@@ -16,9 +16,8 @@ import { enquiryList, useEnquiryList } from "@/lib/client/enquiry-list";
 import { useHydrated } from "@/lib/client/local-store";
 import { contactSchema } from "@/lib/domain/enquiry-schema";
 import { QTY_UNIT_LABEL } from "@/lib/domain/price";
-import { quantityHint, type PackInfo } from "@/lib/domain/specs";
+import { quantityInPieces, type PackInfo } from "@/lib/domain/specs";
 import { enquiryWhatsAppText, waLink } from "@/lib/domain/whatsapp";
-import { QTY_UNITS, type QtyUnit } from "@/types/catalog";
 
 type FormIn = z.input<typeof contactSchema>;
 type FormOut = z.output<typeof contactSchema>;
@@ -34,7 +33,7 @@ export interface EnquiryViewProps {
   availableIds: string[];
   /** Placeholder art per product id when a line has no image. */
   art: Record<string, { kind: "cup" | "plate" | "plastic-cup" | "other"; color: string | null }>;
-  /** Pack sizes per product id, to explain quantities ("2 cartons = 1,000 cups"). */
+  /** Pack sizes per product id, to convert lists saved in sleeves or cartons to pieces. */
   packs: Record<string, PackInfo>;
 }
 
@@ -47,6 +46,17 @@ export function EnquiryView({ whatsappNumber, siteUrl, turnstileSiteKey, availab
   const [done, setDone] = useState<{ reference: string; emailed: boolean } | null>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const available = new Set(availableIds);
+
+  // Lists saved before the site moved to pieces may still say sleeves or cartons:
+  // convert them once, where the pack size is known.
+  useEffect(() => {
+    for (const l of lines) {
+      if (l.unit === "pieces") continue;
+      const pack = packs[l.productId];
+      const n = pack ? quantityInPieces(l.quantity, l.unit, pack) : null;
+      if (n != null) enquiryList.update(l.productId, { quantity: Math.min(n, 100_000_000), unit: "pieces" });
+    }
+  }, [lines, packs]);
   const stale = hydrated ? lines.filter((l) => !available.has(l.productId)) : [];
 
   const form = useForm<FormIn, unknown, FormOut>({
@@ -208,8 +218,6 @@ export function EnquiryView({ whatsappNumber, siteUrl, turnstileSiteKey, availab
             {lines.map((l) => {
               const isStale = !available.has(l.productId);
               const a = art[l.productId];
-              const pack = packs[l.productId];
-              const hint = pack ? quantityHint(l.quantity, l.unit, pack) : null;
               return (
                 <li key={l.productId} className={`paper-card flex gap-4 p-4 ${isStale ? "opacity-70" : ""}`}>
                   <div className="relative size-20 shrink-0 overflow-hidden rounded-card bg-paper-deep">
@@ -248,34 +256,14 @@ export function EnquiryView({ whatsappNumber, siteUrl, turnstileSiteKey, availab
                         min={1}
                         inputMode="numeric"
                         value={l.quantity}
-                        aria-describedby={hint ? `h-${l.productId}` : undefined}
                         onChange={(e) => {
                           const n = Math.floor(e.target.valueAsNumber);
                           if (Number.isFinite(n) && n >= 1) enquiryList.update(l.productId, { quantity: Math.min(n, 100_000_000) });
                         }}
                         className={`${controlClass} h-10 py-0 tnum`}
                       />
-                      <label className="sr-only" htmlFor={`u-${l.productId}`}>
-                        Unit for {l.name}
-                      </label>
-                      <select
-                        id={`u-${l.productId}`}
-                        value={l.unit}
-                        onChange={(e) => enquiryList.update(l.productId, { unit: e.target.value as QtyUnit })}
-                        className={`${controlClass} h-10 py-0`}
-                      >
-                        {QTY_UNITS.map((u) => (
-                          <option key={u} value={u}>
-                            {QTY_UNIT_LABEL[u].many}
-                          </option>
-                        ))}
-                      </select>
+                      <span className="self-center text-sm text-ink-soft">{l.unit === "pieces" ? "pieces" : QTY_UNIT_LABEL[l.unit].many}</span>
                     </div>
-                    {hint && (
-                      <p id={`h-${l.productId}`} className="mt-1.5 text-sm text-ink-soft tnum">
-                        {hint}
-                      </p>
-                    )}
                     <label className="sr-only" htmlFor={`n-${l.productId}`}>
                       Note for {l.name}
                     </label>

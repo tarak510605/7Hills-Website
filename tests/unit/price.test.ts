@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatINR, normaliseMoneyInput } from "@/lib/domain/format";
-import { formatSlabRange, getPriceView, getSlabViews, offerPrice, priceToText } from "@/lib/domain/price";
+import { formatSlabRange, getPriceView, getSlabViews, offerPrice, pricePerPiece, priceToText } from "@/lib/domain/price";
 import type { PriceSlab } from "@/types/catalog";
 import { product } from "./fixtures";
 
@@ -34,16 +34,17 @@ describe("normaliseMoneyInput", () => {
 });
 
 describe("getPriceView", () => {
-  it("shows an exact price with unit and GST note", () => {
+  it("shows an exact price per piece with the GST note", () => {
+    const v = getPriceView(product({ price_mode: "show", price: "0.45", price_unit: "per_piece" }));
+    expect(v).toMatchObject({ kind: "price", prefix: null, amount: "₹0.45", unit: "per piece", tax: "excl. GST" });
+  });
+  it("shows prices saved per 1,000 as a price per piece", () => {
     const v = getPriceView(product({ price_mode: "show", price: "180", price_unit: "per_1000" }));
-    expect(v).toMatchObject({ kind: "price", prefix: null, amount: "₹180", unit: "per 1,000 pcs", tax: "excl. GST" });
+    expect(priceToText(v)).toBe("₹0.18 per piece (excl. GST)");
   });
-  it("prefixes 'From' in starting-from mode", () => {
-    const v = getPriceView(product({ price_mode: "from", price: "3.40", price_unit: "per_piece" }));
-    expect(priceToText(v)).toBe("From ₹3.40 per piece (excl. GST)");
-  });
-  it("shows Price on request in request mode even if a price exists", () => {
-    expect(getPriceView(product({ price_mode: "request", price: "100" })).kind).toBe("request");
+  it("shows every filled-in price exactly, whatever display mode was saved", () => {
+    expect(priceToText(getPriceView(product({ price_mode: "from", price: "3.40", price_unit: "per_piece" })))).toBe("₹3.40 per piece (excl. GST)");
+    expect(priceToText(getPriceView(product({ price_mode: "request", price: "1.85", price_unit: "per_piece" })))).toBe("₹1.85 per piece (excl. GST)");
   });
   it("falls back to request when the price is missing or invalid", () => {
     expect(getPriceView(product({ price_mode: "show", price: null })).kind).toBe("request");
@@ -52,19 +53,41 @@ describe("getPriceView", () => {
   it("respects the global hide-all switch", () => {
     expect(getPriceView(product({ price_mode: "show", price: "100" }), { hideAllPrices: true }).kind).toBe("request");
   });
-  it("per carton unit label", () => {
-    const v = getPriceView(product({ price_unit: "per_carton", price: "2100" }));
+  it("converts a per-carton price using the pack sizes", () => {
+    const v = getPriceView(product({ price_unit: "per_carton", price: "2100", pieces_per_sleeve: 50, sleeves_per_carton: 20 }));
+    expect(priceToText(v)).toBe("₹2.10 per piece (excl. GST)");
+  });
+  it("keeps a per-carton price as entered when the pack sizes are unknown", () => {
+    const v = getPriceView(product({ price_unit: "per_carton", price: "2100", pieces_per_sleeve: null, sleeves_per_carton: null }));
     expect(priceToText(v)).toBe("₹2,100 per carton (excl. GST)");
+  });
+  it("hides quantity slabs (they're written in cartons)", () => {
+    const v = getPriceView(product({ slabs: [{ min_qty: 1, max_qty: 9, qty_unit: "cartons", price: "180", sort_order: 0 }] }));
+    expect(v.kind === "price" && v.slabs).toEqual([]);
   });
 });
 
 describe("offerPrice (structured data)", () => {
-  it("is null for Price on request, so no Offer is emitted", () => {
-    expect(offerPrice(product({ price_mode: "request", price: "50" }))).toBeNull();
+  it("is null when no price is shown, so no Offer is emitted", () => {
+    expect(offerPrice(product({ price: null }))).toBeNull();
     expect(offerPrice(product({ price_mode: "show", price: "50" }), { hideAllPrices: true })).toBeNull();
   });
-  it("returns the decimal string when shown", () => {
-    expect(offerPrice(product({ price_mode: "from", price: "1.85" }))).toBe("1.85");
+  it("returns the price per piece when shown", () => {
+    expect(offerPrice(product({ price_mode: "from", price: "1.85", price_unit: "per_piece" }))).toBe("1.85");
+    expect(offerPrice(product({ price_mode: "show", price: "410", price_unit: "per_1000" }))).toBe("0.41");
+  });
+});
+
+describe("pricePerPiece", () => {
+  it("rounds to the paisa without float drift", () => {
+    expect(pricePerPiece({ price: "185", price_unit: "per_1000" })).toBe("0.19");
+    expect(pricePerPiece({ price: "184", price_unit: "per_1000" })).toBe("0.18");
+    expect(pricePerPiece({ price: "1250", price_unit: "per_1000" })).toBe("1.25");
+    expect(pricePerPiece({ price: "3.40", price_unit: "per_piece" })).toBe("3.40");
+  });
+  it("is null when it can't be worked out", () => {
+    expect(pricePerPiece({ price: "2100", price_unit: "per_carton" })).toBeNull();
+    expect(pricePerPiece({ price: null, price_unit: "per_piece" })).toBeNull();
   });
 });
 
@@ -90,10 +113,5 @@ describe("price slabs", () => {
     expect(views[0]).toEqual({ range: "1 – 9 cartons", amount: "₹180", unit: "per 1,000 pcs" });
   });
 
-  it("are included only when a price is shown", () => {
-    const p = product({ slabs: [slab(1, 9, "180")] });
-    const shown = getPriceView(p);
-    expect(shown.kind === "price" && shown.slabs.length).toBe(1);
-    expect(getPriceView({ ...p, price_mode: "request" }).kind).toBe("request");
-  });
+
 });

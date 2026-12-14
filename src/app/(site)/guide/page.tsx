@@ -166,10 +166,10 @@ export default function GuidePage() {
             <h2 id="ord-h">Ordering tips</h2>
             <ol>
               <li><strong>Start with what you serve</strong>, then the serving size, then GSM and wall type. Our <Link href="/cup-finder">Cup Finder</Link> does this for you.</li>
-              <li><strong>Think in cartons.</strong> Cups are packed in sleeves, and sleeves in cartons. Each product page lists pieces per sleeve and per carton.</li>
+              <li><strong>Order in pieces.</strong> Enter how many cups or plates you need; each product page shows its minimum order.</li>
               <li><strong>Ask for a sample</strong> before committing to a large order, especially for a new size or a printed design.</li>
               <li><strong>Printed cups need lead time.</strong> Allow extra time for artwork approval and printing.</li>
-              <li><strong>Prices are per 1,000 pieces, per carton or per piece.</strong> Check the unit, and remember GST is extra.</li>
+              <li><strong>Prices are per piece</strong> and exclude GST. Your quote confirms the final price for your quantity.</li>
             </ol>
           </section>
 

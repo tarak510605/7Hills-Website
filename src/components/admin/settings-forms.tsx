@@ -4,13 +4,11 @@ import { ArrowDown, ArrowUp, Loader2, Plus, Save, Send, Trash2 } from "lucide-re
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, Input, Textarea } from "@/components/ui/field";
 import { toast } from "@/components/ui/toast";
 import { findTelegramChats, saveSetting, testEmail, testTelegram } from "@/lib/admin/actions";
-import { PRICE_UNIT_LABEL } from "@/lib/domain/price";
 import type { NotificationSettings, PublicSettings } from "@/lib/settings/schema";
 import { browserClient } from "@/lib/supabase/browser";
-import { PRICE_UNITS, type PriceMode, type PriceUnit } from "@/types/catalog";
 import { Panel } from "./ui";
 
 function useSaver(key: string) {
@@ -171,27 +169,9 @@ function PricingForm({ initial }: { initial: PublicSettings["pricing"] }) {
         <input type="checkbox" className="mt-1 size-5 accent-forest" checked={v.hide_all_prices} onChange={(e) => setV({ ...v, hide_all_prices: e.target.checked })} />
         <span>
           <span className="font-semibold">Hide all prices on the website</span>
-          <span className="block text-sm text-ink-muted">Every product shows “Price on request”, whatever its own setting.</span>
+          <span className="block text-sm text-ink-muted">Every product shows “Price on request” instead of its price.</span>
         </span>
       </label>
-      <div className="mt-5 grid gap-5 sm:grid-cols-2">
-        <Field label="Default price display for new products" htmlFor="pr-mode">
-          <Select id="pr-mode" value={v.default_price_mode} onChange={(e) => setV({ ...v, default_price_mode: e.target.value as PriceMode })}>
-            <option value="show">Show price</option>
-            <option value="from">Starting from</option>
-            <option value="request">Request price</option>
-          </Select>
-        </Field>
-        <Field label="Default price unit" htmlFor="pr-unit">
-          <Select id="pr-unit" value={v.default_price_unit} onChange={(e) => setV({ ...v, default_price_unit: e.target.value as PriceUnit })}>
-            {PRICE_UNITS.map((u) => (
-              <option key={u} value={u}>
-                {PRICE_UNIT_LABEL[u]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
       <SaveButton busy={busy} onClick={() => void save(v)} />
     </Panel>
   );

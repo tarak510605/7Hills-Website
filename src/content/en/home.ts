@@ -3,8 +3,8 @@ export const home = {
   hero: {
     title: "Paper cups made to the size, board and wall you need.",
     /** {cupRange} and {gsmRange} are filled from the live catalogue. */
-    lead: "Cups from {cupRange} in {gsmRange} board, plus paper plates and plastic cups. Pick what you need, add quantities, and we quote by the carton.",
-    leadFallback: "Single, double and ripple wall paper cups, plus paper plates and plastic cups. Pick what you need, add quantities, and we quote by the carton.",
+    lead: "Cups from {cupRange} in {gsmRange} board, plus paper plates and plastic cups. Pick what you need, say how many pieces, and we send you a quote.",
+    leadFallback: "Single, double and ripple wall paper cups, plus paper plates and plastic cups. Pick what you need, say how many pieces, and we send you a quote.",
   },
   categories: {
     title: "The range",

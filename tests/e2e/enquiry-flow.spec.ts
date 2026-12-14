@@ -27,7 +27,7 @@ test.describe("Browse → enquiry list → submit → admin inbox", () => {
     await expect(page.getByRole("img", { name: /Dimension drawing/ })).toBeVisible();
 
     // Add to enquiry list with a quantity
-    await page.getByLabel("Quantity", { exact: true }).first().fill("12");
+    await page.getByLabel("Quantity (pieces)", { exact: true }).first().fill("1200");
     await page.getByRole("button", { name: "Add to enquiry list" }).click();
     await expect(page.getByText(`${productName} added to your enquiry list`)).toBeVisible();
 
@@ -36,10 +36,10 @@ test.describe("Browse → enquiry list → submit → admin inbox", () => {
     else await page.getByRole("banner").getByRole("link", { name: /Enquiry list/ }).click();
     await expect(page).toHaveURL(/\/enquiry$/);
     await expect(page.getByRole("link", { name: productName })).toBeVisible();
-    await expect(page.getByLabel(`Quantity for ${productName}`)).toHaveValue("12");
+    await expect(page.getByLabel(`Quantity for ${productName}`)).toHaveValue("1200");
 
     // Edit quantity and add a note
-    await page.getByLabel(`Quantity for ${productName}`).fill("20");
+    await page.getByLabel(`Quantity for ${productName}`).fill("2000");
     await page.getByLabel(`Note for ${productName}`).fill("Need samples first");
 
     // Validation shows friendly messages
@@ -52,7 +52,7 @@ test.describe("Browse → enquiry list → submit → admin inbox", () => {
     await page.getByLabel("Your name").fill(buyer);
     await page.getByLabel(/Company/).fill("Test Cafe");
     await page.getByLabel("Phone / WhatsApp").fill("9876543210");
-    await page.getByLabel("Email", { exact: true }).fill("buyer@example.com");
+    await page.getByLabel(/^Email/).fill("buyer@example.com");
     await page.getByLabel("Delivery city").fill("Tirupati");
     await page.getByLabel(/I agree/).check();
     await page.getByRole("button", { name: /Send enquiry for 1 product/ }).click();

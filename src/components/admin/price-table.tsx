@@ -9,7 +9,7 @@ import { toast } from "@/components/ui/toast";
 import { bulkUpdatePrices } from "@/lib/admin/actions";
 import { normaliseMoneyInput } from "@/lib/domain/format";
 import { PRICE_UNIT_LABEL } from "@/lib/domain/price";
-import { PRICE_MODES, PRICE_UNITS, type PriceMode, type PriceUnit } from "@/types/catalog";
+import type { PriceMode, PriceUnit } from "@/types/catalog";
 
 export interface PriceRow {
   id: string;
@@ -21,9 +21,11 @@ export interface PriceRow {
   price_unit: PriceUnit;
 }
 
-const MODE_LABEL: Record<PriceMode, string> = { show: "Show", from: "From", request: "On request" };
-
-/** Spreadsheet-like editor for changing many prices at once. Only changed rows are saved. */
+/**
+ * Spreadsheet-like editor for changing many prices at once. Only changed rows
+ * are saved. Rows arrive already converted to a price per piece. A price that's
+ * filled in is shown on the website; an empty one shows "Price on request".
+ */
 export function PriceTable({ rows }: { rows: PriceRow[] }) {
   const router = useRouter();
   const [edits, setEdits] = useState<Record<string, { price_mode: PriceMode; price: string; price_unit: PriceUnit }>>({});
@@ -39,7 +41,8 @@ export function PriceTable({ rows }: { rows: PriceRow[] }) {
   });
   const invalid = changedIds.filter((id) => {
     const e = edits[id]!;
-    return e.price_mode !== "request" && normaliseMoneyInput(e.price) === null;
+    // Empty is fine ("Price on request"); anything typed must be a valid price.
+    return e.price.trim() !== "" && normaliseMoneyInput(e.price) === null;
   });
 
   useEffect(() => {
@@ -85,9 +88,7 @@ export function PriceTable({ rows }: { rows: PriceRow[] }) {
           <thead className="bg-paper-deep/60 text-left">
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">Product</th>
-              <th scope="col" className="px-2 py-3 font-semibold">Display</th>
-              <th scope="col" className="px-2 py-3 font-semibold">Price (₹ excl. GST)</th>
-              <th scope="col" className="px-2 py-3 font-semibold">Per</th>
+              <th scope="col" className="px-2 py-3 font-semibold">Price per piece (₹ excl. GST)</th>
               <th scope="col" className="px-2 py-3">
                 <span className="sr-only">Undo</span>
               </th>
@@ -108,33 +109,17 @@ export function PriceTable({ rows }: { rows: PriceRow[] }) {
                     </span>
                   </th>
                   <td className="px-2 py-2">
-                    <select aria-label={`Price display for ${r.name}`} value={c.price_mode} onChange={(e) => set(r, { price_mode: e.target.value as PriceMode })} className={`${controlClass} py-1.5`}>
-                      {PRICE_MODES.map((m) => (
-                        <option key={m} value={m}>
-                          {MODE_LABEL[m]}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-2 py-2">
                     <input
                       aria-label={`Price for ${r.name}`}
                       inputMode="decimal"
                       value={c.price}
                       onChange={(e) => set(r, { price: e.target.value })}
                       aria-invalid={bad}
-                      placeholder={c.price_mode === "request" ? "optional" : "required"}
+                      placeholder="on request"
                       className={`${controlClass} w-32 py-1.5 text-right tnum`}
                     />
-                  </td>
-                  <td className="px-2 py-2">
-                    <select aria-label={`Price unit for ${r.name}`} value={c.price_unit} onChange={(e) => set(r, { price_unit: e.target.value as PriceUnit })} className={`${controlClass} py-1.5`}>
-                      {PRICE_UNITS.map((u) => (
-                        <option key={u} value={u}>
-                          {PRICE_UNIT_LABEL[u]}
-                        </option>
-                      ))}
-                    </select>
+                    {/* A per-carton price without pack sizes can't be shown per piece. */}
+                    {c.price_unit !== "per_piece" && <span className="ml-2 text-xs text-ink-muted">{PRICE_UNIT_LABEL[c.price_unit]}</span>}
                   </td>
                   <td className="px-2 py-2">
                     {changed && (

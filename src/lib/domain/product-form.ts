@@ -2,10 +2,19 @@ import { publicImageUrl } from "@/lib/env";
 import type { PricingSettings } from "@/lib/settings/schema";
 import type { CatalogProduct, Category, Product } from "@/types/catalog";
 import { isValidMoney } from "./format";
+import { pricePerPiece } from "./price";
+import { moqInPieces } from "./specs";
 import type { ProductFormValues } from "./product-schema";
 
-/** Database product → editor form values. */
+/**
+ * Database product → editor form values. The editor works in pieces only, so a
+ * price saved per 1,000 or per carton, and a minimum order in sleeves or
+ * cartons, are converted here (when the pack sizes allow it). Saving then
+ * stores them per piece.
+ */
 export function productToForm(p: Product): ProductFormValues {
+  const piecePrice = pricePerPiece(p);
+  const moqPieces = moqInPieces(p);
   return {
     id: p.id,
     name: p.name,
@@ -26,12 +35,12 @@ export function productToForm(p: Product): ProductFormValues {
     height_mm: p.height_mm,
     pieces_per_sleeve: p.pieces_per_sleeve,
     sleeves_per_carton: p.sleeves_per_carton,
-    moq: p.moq,
-    moq_unit: p.moq_unit,
+    moq: moqPieces ?? p.moq,
+    moq_unit: moqPieces != null ? "pieces" : p.moq_unit,
     lead_time: p.lead_time ?? "",
     price_mode: p.price_mode,
-    price: p.price,
-    price_unit: p.price_unit,
+    price: piecePrice ?? p.price,
+    price_unit: piecePrice != null ? "per_piece" : p.price_unit,
     slabs: p.slabs.map((s) => ({ min_qty: s.min_qty, max_qty: s.max_qty, qty_unit: s.qty_unit, price: s.price })),
     specs: p.specs.map((s) => ({ label: s.label, value: s.value })),
     images: p.images.map((i) => ({ id: i.id, path: i.path, alt: i.alt, width: i.width, height: i.height })),
@@ -65,11 +74,11 @@ export function emptyProductForm(id: string, categoryId: string, pricing: Pricin
     pieces_per_sleeve: null,
     sleeves_per_carton: null,
     moq: null,
-    moq_unit: "cartons",
+    moq_unit: "pieces",
     lead_time: "",
     price_mode: pricing.default_price_mode,
     price: null,
-    price_unit: pricing.default_price_unit,
+    price_unit: "per_piece",
     slabs: [],
     specs: [],
     images: [],
@@ -109,11 +118,11 @@ export function formToPreview(v: Partial<ProductFormValues>, category: Category)
     pieces_per_sleeve: num(v.pieces_per_sleeve),
     sleeves_per_carton: num(v.sleeves_per_carton),
     moq: num(v.moq),
-    moq_unit: v.moq_unit ?? "cartons",
+    moq_unit: v.moq_unit ?? "pieces",
     lead_time: str(v.lead_time),
     price_mode: v.price_mode ?? "request",
     price: typeof v.price === "string" && isValidMoney(v.price) ? v.price : null,
-    price_unit: v.price_unit ?? "per_1000",
+    price_unit: v.price_unit ?? "per_piece",
     is_published: Boolean(v.is_published),
     is_sample: Boolean(v.is_sample),
     is_featured: Boolean(v.is_featured),

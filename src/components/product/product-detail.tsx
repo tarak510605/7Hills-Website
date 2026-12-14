@@ -92,7 +92,7 @@ export function ProductDetailView({
           {pack.length > 0 && (
             <section aria-labelledby="pack-title">
               <h2 id="pack-title" className="font-display text-xl">
-                Packing &amp; ordering
+                Ordering
               </h2>
               <dl className="mt-3 grid grid-cols-2 gap-3 tnum sm:grid-cols-3">
                 {pack.map((r) => (

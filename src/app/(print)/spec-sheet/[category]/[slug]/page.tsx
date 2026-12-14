@@ -55,7 +55,7 @@ export default async function SpecSheetPage({ params }: PageProps<"/spec-sheet/[
           <SpecTable rows={specRows(p)} caption="Specifications" />
           {packRows(p).length > 0 && (
             <>
-              <h2 className="mt-6 text-sm font-bold uppercase tracking-wider text-ink-muted">Packing &amp; ordering</h2>
+              <h2 className="mt-6 text-sm font-bold uppercase tracking-wider text-ink-muted">Ordering</h2>
               <SpecTable rows={packRows(p)} caption="Packing" />
             </>
           )}

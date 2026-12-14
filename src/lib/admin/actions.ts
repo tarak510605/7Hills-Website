@@ -51,7 +51,8 @@ export async function saveProduct(input: unknown): Promise<ActionResult<{ id: st
     for (const i of parsed.error.issues) fieldErrors[i.path.join(".")] ??= i.message;
     return { ok: false, error: "Please fix the highlighted fields.", fieldErrors };
   }
-  const p = parsed.data;
+  // A filled-in price is always shown; no price reads "Price on request".
+  const p = { ...parsed.data, price_mode: parsed.data.price ? ("show" as const) : ("request" as const) };
   const db = auth.supabase;
 
   // Work out which image files are no longer used, to delete them after saving.
@@ -196,23 +197,22 @@ export async function bulkUpdatePrices(rows: unknown): Promise<ActionResult<{ up
   let updated = 0;
   const failed: string[] = [];
   for (const r of parsed.data) {
-    if (r.price_mode !== "request" && r.price === null) {
-      failed.push(r.id);
-      continue;
-    }
-    const { error } = await auth.supabase.from("products").update({ price_mode: r.price_mode, price: r.price, price_unit: r.price_unit }).eq("id", r.id);
+    // A filled-in price is always shown; clearing it shows "Price on request".
+    const price_mode = r.price ? "show" : "request";
+    const { error } = await auth.supabase.from("products").update({ price_mode, price: r.price, price_unit: r.price_unit }).eq("id", r.id);
     if (error) failed.push(r.id);
     else updated++;
   }
   refreshPublicSite();
-  if (failed.length) return { ok: false, error: `${updated} saved, ${failed.length} could not be saved (a shown price needs a value).` };
+  if (failed.length) return { ok: false, error: `${updated} saved, ${failed.length} could not be saved. Please try again.` };
   return { ok: true, data: { updated } };
 }
 
 /**
- * Bulk import. New products get every field (blank cells take the defaults).
- * Existing products (matched by web address) only change the cells that had a
- * value, so a short file, e.g. just name, category and price, never wipes the rest.
+ * Bulk import. Rows are matched to existing products by name. New products get
+ * every field (blank cells take the defaults) and go live. Existing products
+ * only change the cells that had a value, so a short file, e.g. just name,
+ * category and price, never wipes the rest. A filled-in price is always shown.
  */
 export async function importProducts(rows: unknown): Promise<ActionResult<{ created: number; updated: number }>> {
   const auth = await ownerOrError();
@@ -225,10 +225,17 @@ export async function importProducts(rows: unknown): Promise<ActionResult<{ crea
   const db = auth.supabase;
   const { data: cats } = await db.from("categories").select("id,slug");
   const catId = new Map(((cats ?? []) as Array<{ id: string; slug: string }>).map((c) => [c.slug, c.id]));
-  const { data: existing } = await db.from("products").select("id,slug,is_sample,price_mode");
-  const bySlug = new Map(
-    ((existing ?? []) as Array<{ id: string; slug: string; is_sample: boolean; price_mode: string }>).map((p) => [p.slug, p]),
-  );
+  const { data: existing } = await db.from("products").select("id,slug,name,is_sample");
+  const known = (existing ?? []) as Array<{ id: string; slug: string; name: string; is_sample: boolean }>;
+  const byName = new Map(known.map((p) => [p.name.trim().toLowerCase(), p]));
+  const slugs = new Set(known.map((p) => p.slug));
+  /** "150-ml-coffee-cup", or "-2", "-3"… when that web address is already used by another product. */
+  const freeSlug = (base: string) => {
+    let s = base;
+    for (let n = 2; slugs.has(s); n++) s = `${base}-${n}`;
+    slugs.add(s);
+    return s;
+  };
 
   let created = 0;
   let updated = 0;
@@ -237,17 +244,19 @@ export async function importProducts(rows: unknown): Promise<ActionResult<{ crea
     if (!category_id) return { ok: false, error: `Unknown category "${r.category}".` };
     const { category: _category, ...fields } = r;
     void _category;
-    const hit = bySlug.get(r.slug);
+    const hit = byName.get(r.name.trim().toLowerCase());
     let error: { message: string } | null = null;
     if (hit) {
       const patch: Record<string, unknown> = { category_id };
-      for (const key of provided) if (key !== "category" && key !== "slug") patch[key] = fields[key];
-      // A new price on a "price on request" product starts showing it, unless the file says otherwise.
-      if (provided.includes("price") && !provided.includes("price_mode") && hit.price_mode === "request") patch.price_mode = "show";
+      // The name is how rows are matched, so an update never changes it (rename in the product editor).
+      for (const key of provided) if (key !== "category" && key !== "name") patch[key] = fields[key];
+      // A price that's filled in is per piece and always shown.
+      if (provided.includes("price")) Object.assign(patch, { price_unit: "per_piece", price_mode: "show" });
+      if (provided.includes("moq")) patch.moq_unit = "pieces";
       if (hit.is_sample) patch.is_published = false;
       ({ error } = await db.from("products").update(patch).eq("id", hit.id));
     } else {
-      ({ error } = await db.from("products").insert({ ...fields, category_id, id: randomUUID() }));
+      ({ error } = await db.from("products").insert({ ...fields, slug: freeSlug(fields.slug), category_id, id: randomUUID() }));
     }
     if (error) return { ok: false, error: `Row "${r.name}": ${friendlyDbError(error.message)} (${created + updated} rows were saved before this.)` };
     if (hit) updated++;

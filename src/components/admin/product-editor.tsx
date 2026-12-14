@@ -12,11 +12,11 @@ import { describedBy, Field, Input, Select, Textarea } from "@/components/ui/fie
 import { toast } from "@/components/ui/toast";
 import { saveProduct } from "@/lib/admin/actions";
 import { formatINR, isValidMoney, mlToOz, slugify } from "@/lib/domain/format";
-import { PRICE_UNIT_LABEL, QTY_UNIT_LABEL } from "@/lib/domain/price";
+import { PRICE_UNIT_LABEL } from "@/lib/domain/price";
 import { formToPreview } from "@/lib/domain/product-form";
 import { productFormSchema, toNullableMoney, toNullableNumber, type ProductFormOutput, type ProductFormValues } from "@/lib/domain/product-schema";
 import { PRINT_LABEL, TEMP_LABEL, USAGE_LABEL, WALL_LABEL } from "@/lib/domain/specs";
-import { PRICE_UNITS, PRINT_TYPES, QTY_UNITS, TEMPERATURES, USAGE_TAGS, WALL_TYPES, type Category } from "@/types/catalog";
+import { PRINT_TYPES, TEMPERATURES, USAGE_TAGS, WALL_TYPES, type Category } from "@/types/catalog";
 import { ImageManager } from "./image-manager";
 import { Panel } from "./ui";
 
@@ -52,12 +52,15 @@ export function ProductEditor({
   const { register, control, handleSubmit, formState, setValue, setError, reset } = form;
   const { errors, isDirty, isSubmitting } = formState;
   const specs = useFieldArray({ control, name: "specs" });
-  const slabs = useFieldArray({ control, name: "slabs" });
   const values = useWatch({ control }) as Partial<ProductFormValues>;
   // How this product's price will read on the site, from what's typed so far.
-  const unitLabel = PRICE_UNIT_LABEL[values.price_unit ?? "per_1000"];
+  const unitLabel = PRICE_UNIT_LABEL.per_piece;
   const typedPrice = values.price != null ? String(values.price) : "";
   const pricePreview = isValidMoney(typedPrice) ? `${formatINR(typedPrice)} ${unitLabel}` : null;
+  // Every price that's filled in is shown exactly; no price reads "Price on request".
+  useEffect(() => {
+    setValue("price_mode", pricePreview ? "show" : "request");
+  }, [pricePreview, setValue]);
 
   const category = categories.find((c) => c.id === values.category_id) ?? categories[0];
   const isPlate = category?.kind === "plate";
@@ -310,133 +313,29 @@ export function ProductEditor({
             </div>
           </Panel>
 
-          <Panel title="Packing & ordering">
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="Pieces per sleeve" htmlFor="pieces_per_sleeve" optional error={e("pieces_per_sleeve")}>
-                <Input id="pieces_per_sleeve" type="number" inputMode="numeric" {...register("pieces_per_sleeve", num)} />
-              </Field>
-              <Field label="Sleeves per carton" htmlFor="sleeves_per_carton" optional error={e("sleeves_per_carton")}>
-                <Input id="sleeves_per_carton" type="number" inputMode="numeric" {...register("sleeves_per_carton", num)} />
+          <Panel title="Ordering" description="Quantities are in pieces.">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Minimum order (pieces)" htmlFor="moq" optional error={e("moq")}>
+                <Input id="moq" type="number" inputMode="numeric" placeholder="e.g. 5000" {...register("moq", num)} />
               </Field>
               <Field label="Typical lead time" htmlFor="lead_time" optional error={e("lead_time")}>
                 <Input id="lead_time" placeholder="e.g. 3–5 working days" {...register("lead_time")} />
-              </Field>
-              <Field label="Minimum order" htmlFor="moq" optional error={e("moq")}>
-                <Input id="moq" type="number" inputMode="numeric" {...register("moq", num)} />
-              </Field>
-              <Field label="Minimum order unit" htmlFor="moq_unit">
-                <Select id="moq_unit" {...register("moq_unit")}>
-                  {QTY_UNITS.map((u) => (
-                    <option key={u} value={u}>
-                      {QTY_UNIT_LABEL[u].many}
-                    </option>
-                  ))}
-                </Select>
               </Field>
             </div>
           </Panel>
 
           <Panel title="Price" description={hideAllPrices ? "Note: all prices are currently hidden site-wide (Settings → Pricing)." : "All prices are shown as excluding GST."}>
-            <fieldset>
-              <legend className="text-sm font-semibold">How should the price appear?</legend>
-              <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                {(
-                  [
-                    ["show", "Show price", pricePreview ?? `e.g. ₹180 ${unitLabel}`],
-                    ["from", "Starting from", pricePreview ? `From ${pricePreview}` : `e.g. From ₹180 ${unitLabel}`],
-                    ["request", "Request price", "“Price on request”"],
-                  ] as const
-                ).map(([v, label, ex]) => (
-                  <label key={v} className="flex cursor-pointer flex-col rounded-card border-2 border-line p-3 has-[:checked]:border-forest">
-                    <span className="flex items-center gap-2 font-semibold">
-                      <input type="radio" value={v} className="accent-forest" {...register("price_mode")} /> {label}
-                    </span>
-                    <span className="mt-1 text-xs text-ink-muted">{ex}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {values.price_mode !== "request" && (
-              <div className="mt-5 grid gap-5 sm:grid-cols-2">
-                <Field label="Price (₹, excl. GST)" htmlFor="price" error={e("price")}>
-                  <Input id="price" inputMode="decimal" className="tnum" {...describedBy("price", e("price"))} {...register("price", { setValueAs: toNullableMoney })} placeholder="e.g. 180 or 1.85" />
-                </Field>
-                <Field label="Price is" htmlFor="price_unit">
-                  <Select id="price_unit" {...register("price_unit")}>
-                    {PRICE_UNITS.map((u) => (
-                      <option key={u} value={u}>
-                        {PRICE_UNIT_LABEL[u]}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </div>
-            )}
-            {values.price_mode !== "request" && (
-              <div className="mt-6">
-                <p className="text-sm font-semibold">Quantity price slabs (optional)</p>
-                <p className="text-xs text-ink-muted">Indicative prices for bigger orders. Leave “to” empty for “and above”.</p>
-                {slabs.fields.length > 0 && (
-                  <div className="relative mt-3 overflow-x-auto">
-                    <table className="w-full min-w-[30rem] text-sm">
-                      <thead>
-                        <tr className="text-left text-ink-muted">
-                          <th className="pb-1 font-medium">From</th>
-                          <th className="pb-1 font-medium">To</th>
-                          <th className="pb-1 font-medium">Unit</th>
-                          <th className="pb-1 font-medium">Price (₹)</th>
-                          <th>
-                            <span className="sr-only">Remove</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {slabs.fields.map((f, i) => (
-                          <tr key={f.id}>
-                            <td className="py-1 pr-2">
-                              <Input aria-label={`Slab ${i + 1} from`} type="number" aria-invalid={Boolean(e(`slabs.${i}.min_qty`))} {...register(`slabs.${i}.min_qty`, num)} />
-                            </td>
-                            <td className="py-1 pr-2">
-                              <Input aria-label={`Slab ${i + 1} to`} type="number" aria-invalid={Boolean(e(`slabs.${i}.max_qty`))} {...register(`slabs.${i}.max_qty`, num)} />
-                            </td>
-                            <td className="py-1 pr-2">
-                              <Select aria-label={`Slab ${i + 1} unit`} {...register(`slabs.${i}.qty_unit`)}>
-                                {QTY_UNITS.map((u) => (
-                                  <option key={u} value={u}>
-                                    {QTY_UNIT_LABEL[u].many}
-                                  </option>
-                                ))}
-                              </Select>
-                            </td>
-                            <td className="py-1 pr-2">
-                              <Input aria-label={`Slab ${i + 1} price`} inputMode="decimal" aria-invalid={Boolean(e(`slabs.${i}.price`))} {...register(`slabs.${i}.price`, { setValueAs: (v: unknown) => toNullableMoney(v) ?? "" })} />
-                            </td>
-                            <td>
-                              <button type="button" onClick={() => slabs.remove(i)} className="inline-flex size-10 items-center justify-center rounded-full text-danger hover:bg-danger-soft" aria-label={`Remove slab ${i + 1}`}>
-                                <Trash2 className="size-4" aria-hidden />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {(errors.slabs?.length ?? 0) > 0 && <p className="mt-1 text-sm text-danger">Check the slab rows: each needs a “from” quantity and a valid price.</p>}
-                  </div>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="mt-2"
-                  onClick={() => {
-                    const last = values.slabs?.at(-1);
-                    const from = last && typeof last.max_qty === "number" ? last.max_qty + 1 : 1;
-                    slabs.append({ min_qty: from, max_qty: null, qty_unit: values.moq_unit ?? "cartons", price: "" });
-                  }}
-                >
-                  <Plus className="size-4" aria-hidden /> Add slab
-                </Button>
-              </div>
-            )}
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field
+                label="Price per piece (₹, excl. GST)"
+                htmlFor="price"
+                optional
+                error={e("price")}
+                hint={pricePreview ? `Shows on the website as ${pricePreview}` : "Leave empty to show “Price on request”"}
+              >
+                <Input id="price" inputMode="decimal" className="tnum" {...describedBy("price", e("price"))} {...register("price", { setValueAs: toNullableMoney })} placeholder="e.g. 0.45 or 3.40" />
+              </Field>
+            </div>
           </Panel>
 
           <Panel title="Search engines (SEO)" description="Optional. Left empty, these are written for you automatically.">

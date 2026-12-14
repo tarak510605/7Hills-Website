@@ -9,9 +9,9 @@ import { ProductImage } from "@/components/product/product-image";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { COMPARE_MAX, compare, useCompare } from "@/lib/client/compare";
 import { useHydrated } from "@/lib/client/local-store";
-import { formatCapacity, formatInt } from "@/lib/domain/format";
-import { getPriceView, priceToText, QTY_UNIT_LABEL } from "@/lib/domain/price";
-import { piecesPerCarton, PRINT_LABEL, productHref, TEMP_LABEL, USAGE_LABEL, WALL_LABEL } from "@/lib/domain/specs";
+import { formatCapacity } from "@/lib/domain/format";
+import { getPriceView, priceToText } from "@/lib/domain/price";
+import { defaultOrderPieces, minimumOrderText, PRINT_LABEL, productHref, TEMP_LABEL, USAGE_LABEL, WALL_LABEL } from "@/lib/domain/specs";
 import type { CatalogProduct } from "@/types/catalog";
 
 type Row = { label: string; get: (p: CatalogProduct) => string };
@@ -37,8 +37,7 @@ export function CompareView({ products, hideAllPrices }: { products: CatalogProd
     { label: "Typical use", get: (p) => p.usage_tags.map((t) => USAGE_LABEL[t]).join(", ") || "–" },
     { label: "Width at top / base", get: (p) => (p.top_diameter_mm ? `${p.top_diameter_mm} / ${p.bottom_diameter_mm ?? "–"} mm` : "–") },
     { label: "Height", get: (p) => (p.height_mm ? `${p.height_mm} mm` : "–") },
-    { label: "Pieces per carton", get: (p) => (piecesPerCarton(p) != null ? formatInt(piecesPerCarton(p) ?? 0) : "–") },
-    { label: "Minimum order", get: (p) => (p.moq ? `${formatInt(p.moq)} ${QTY_UNIT_LABEL[p.moq_unit][p.moq === 1 ? "one" : "many"]}` : "–") },
+    { label: "Minimum order", get: (p) => minimumOrderText(p) ?? "–" },
     { label: "Lead time", get: (p) => p.lead_time ?? "–" },
   ];
 
@@ -123,7 +122,7 @@ export function CompareView({ products, hideAllPrices }: { products: CatalogProd
                     size="sm"
                     className="mt-3 w-full"
                     onClick={() =>
-                      addProductToList({ ...p, imageUrl: p.images[0]?.url ?? null }, p.moq ?? 1, p.moq_unit, () => router.push("/enquiry"))
+                      addProductToList({ ...p, imageUrl: p.images[0]?.url ?? null }, defaultOrderPieces(p), () => router.push("/enquiry"))
                     }
                   >
                     <Plus className="size-4" aria-hidden /> Add to enquiry

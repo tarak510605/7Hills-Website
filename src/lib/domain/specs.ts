@@ -74,18 +74,35 @@ export function specRows(p: CatalogProduct): SpecRow[] {
   return [...rows.filter((r): r is SpecRow => r !== null), ...custom];
 }
 
+/** Ordering facts for the product page. Quantities are in pieces only (no sleeves or cartons for now). */
 export function packRows(p: Product): SpecRow[] {
   const rows: SpecRow[] = [];
-  if (p.pieces_per_sleeve != null) rows.push({ label: "Pieces per sleeve", value: formatInt(p.pieces_per_sleeve) });
-  if (p.sleeves_per_carton != null) rows.push({ label: "Sleeves per carton", value: formatInt(p.sleeves_per_carton) });
-  const perCarton = piecesPerCarton(p);
-  if (perCarton != null) rows.push({ label: "Pieces per carton", value: formatInt(perCarton) });
-  if (p.moq != null) {
-    const u = QTY_UNIT_LABEL[p.moq_unit];
-    rows.push({ label: "Minimum order", value: `${formatInt(p.moq)} ${p.moq === 1 ? u.one : u.many}` });
-  }
+  const moq = minimumOrderText(p);
+  if (moq) rows.push({ label: "Minimum order", value: moq });
   if (p.lead_time) rows.push({ label: "Typical lead time", value: p.lead_time });
   return rows;
+}
+
+type MoqFields = Pick<Product, "moq" | "moq_unit" | "pieces_per_sleeve" | "sleeves_per_carton">;
+
+/** The minimum order in pieces; converts one saved in sleeves or cartons when the pack sizes are known. */
+export function moqInPieces(p: MoqFields): number | null {
+  if (p.moq == null) return null;
+  return quantityInPieces(p.moq, p.moq_unit, { ...p, kind: "cup" });
+}
+
+/** "5,000 pieces" (or the saved unit when it can't be converted). */
+export function minimumOrderText(p: MoqFields): string | null {
+  if (p.moq == null) return null;
+  const pieces = moqInPieces(p);
+  if (pieces != null) return `${formatInt(pieces)} ${pieces === 1 ? "piece" : "pieces"}`;
+  const u = QTY_UNIT_LABEL[p.moq_unit];
+  return `${formatInt(p.moq)} ${p.moq === 1 ? u.one : u.many}`;
+}
+
+/** Quantity a buyer starts from when adding a product: the minimum order, or 1,000 pieces. */
+export function defaultOrderPieces(p: MoqFields): number {
+  return moqInPieces(p) ?? 1000;
 }
 
 export function piecesPerCarton(p: Pick<Product, "pieces_per_sleeve" | "sleeves_per_carton">): number | null {
@@ -101,24 +118,6 @@ export function quantityInPieces(qty: number, unit: QtyUnit, p: PackInfo): numbe
   if (unit === "sleeves") return p.pieces_per_sleeve != null ? qty * p.pieces_per_sleeve : null;
   const perCarton = piecesPerCarton(p);
   return perCarton != null ? qty * perCarton : null;
-}
-
-/** "cup"/"cups", "plate"/"plates", otherwise "piece"/"pieces". */
-export function pieceNoun(kind: Category["kind"], n: number): string {
-  const [one, many] = kind === "plate" ? ["plate", "plates"] : kind === "other" ? ["piece", "pieces"] : ["cup", "cups"];
-  return n === 1 ? one : many;
-}
-
-/**
- * Plain-language meaning of an order quantity, e.g. "2 cartons = 1,000 cups".
- * Null when ordering by the piece already (nothing to explain) or the pack size is unknown.
- */
-export function quantityHint(qty: number, unit: QtyUnit, p: PackInfo): string | null {
-  if (unit === "pieces") return null;
-  const n = quantityInPieces(qty, unit, p);
-  if (n == null) return null;
-  const u = QTY_UNIT_LABEL[unit];
-  return `${formatInt(qty)} ${qty === 1 ? u.one : u.many} = ${formatInt(n)} ${pieceNoun(p.kind, n)}`;
 }
 
 export function productHref(p: Pick<CatalogProduct, "slug"> & { category: { slug: string } }): string {

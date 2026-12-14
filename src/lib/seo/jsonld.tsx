@@ -97,8 +97,8 @@ export function productJsonLd(p: CatalogProduct, s: PublicSettings): Json {
             valueAddedTaxIncluded: false,
             referenceQuantity: {
               "@type": "QuantitativeValue",
-              value: p.price_unit === "per_1000" ? 1000 : 1,
-              unitText: p.price_unit === "per_carton" ? "carton" : "piece",
+              value: 1,
+              unitText: "piece",
             },
           },
           seller: { "@id": `${SITE_URL}/#org` },

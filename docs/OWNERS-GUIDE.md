@@ -12,11 +12,8 @@ Everything you need to run your website, in plain words. Keep this page handy.
 2. Type the **Product name** (for example "150 ml Coffee Cup"). The web address fills itself in.
 3. Choose the **Category**.
 4. Under **Photos**, click **Choose photos** (or drag photos in). You can use phone photos; they are resized automatically. The first photo is the main one, and you can drag photos to change the order. Under each photo, write a few words describing it (for example "White 150 ml paper cup, side view").
-5. Fill in what you know under **Specifications** and **Packing & ordering**. Anything left empty is simply not shown.
-6. Under **Price**, choose how the price appears:
-   - **Show price**: "₹410 per 1,000 pcs"
-   - **Starting from**: "From ₹410 per 1,000 pcs"
-   - **Request price**: "Price on request" (no number shown)
+5. Fill in what you know under **Specifications** and **Ordering** (minimum order in pieces, and lead time). Anything left empty is simply not shown.
+6. Under **Price**, enter the **price per piece** (for example 0.45). It's shown on the website exactly, as "₹0.45 per piece". Leave it empty to show "Price on request".
 7. Tick **Show on website** when you're ready for buyers to see it.
 8. Click **Save product** at the bottom (or press Ctrl + S).
 
@@ -29,7 +26,7 @@ Tip: to add a similar product quickly, go to **Products**, click the **copy** ic
 - **One product:** open it from **Products**, change the price, and click **Save product**.
 - **Many products at once:** click **Quick price edit**. Change the prices in the table; changed rows turn yellow. Click **Save prices**. Nothing changes until you save, and you can click the ↺ arrow on a row to undo it.
 
-Prices are always shown as **excluding GST**. To hide every price on the site at once, go to **Settings → Price display** and tick **Hide all prices**.
+Prices are always **per piece** and **excluding GST**, and buyers order in **pieces**. Products saved earlier with a price per 1,000 or per carton are shown per piece automatically, and are saved per piece the next time you edit them. To hide every price on the site at once, go to **Settings → Price display** and tick **Hide all prices**.
 
 ## Hide a product (without deleting it)
 
@@ -67,16 +64,32 @@ The website comes with a few **SAMPLE** products (marked with a yellow "Sample" 
 
 **Import / export** lets you download all products as a spreadsheet, edit them in Excel or Google Sheets, and upload them back. You'll see a preview with any problems before anything changes. Photos are still added in the product editor.
 
-- **Only two columns are required:** *Product name* and *Category* (Paper cups, Paper plates or Plastic cups). Fill in the rest when you know it. The website only shows what's filled in.
-- **Headings explain the choices,** for example *Wall (single / double / ripple)* or *Show on website (yes / no)*. Values can be typed naturally: "Double wall", "carton", "per piece" and "Hot & cold" all work.
-- **Prices:** if you fill in *Price* and leave *Show price as* blank, the exact price is shown. With no price, it says "price on request".
+The spreadsheet has 13 columns, only what the website shows:
+
+| Column | Example |
+|---|---|
+| **Product name \*** | 150 ml Coffee Cup |
+| **Category \*** | Paper cups (or Paper plates, Plastic cups) |
+| Size (ml) | 150 |
+| Paper GSM | 210 |
+| Wall (single / double / ripple) | single |
+| Colour | White |
+| Hot or cold (hot / cold / both) | hot |
+| Good for (e.g. tea, coffee) | coffee, tea |
+| Top width (mm), Base width (mm), Height (mm) | 70, 50, 70 |
+| Minimum order (pieces) | 2000 |
+| Price per piece ₹ (excl. GST) | 0.41 |
+
+- **Only Product name and Category are required.** Anything left empty simply isn't shown.
+- **Values can be typed naturally:** "Double wall" and "Hot & cold" both work.
+- **Prices are always shown** exactly, per piece. With no price, the product shows "Price on request".
+- **New products go live straight away.** To hide one, open it in the product editor and untick **Show on website**.
 - **Updating products is safe:**
-  - Rows are matched by *Web address*, or by name when that's blank.
-  - Only cells that have something in them change. Blank cells and missing columns keep the current value.
+  - Rows are matched to existing products by **name** (capitals don't matter).
+  - Only cells that have something in them change. Blank cells keep the current value.
   - So a file with just *Product name*, *Category* and *Price* updates prices and nothing else.
-  - To clear a value, use the product editor.
-- **New products stay hidden** unless *Show on website* says yes.
-- **Edited in the product editor only:** short description, material and lead time.
+- **In the product editor only:** renaming a product (a new name in the spreadsheet adds a new product), print type, photos, description and lead time.
+- **Older files still work:** a price per 1,000 is converted to per piece. Old columns such as *Show on website* or *Web address* are ignored.
 
 ## Many products with photos at once (import script)
 

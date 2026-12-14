@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useEnquiryList } from "@/lib/client/enquiry-list";
 import { useHydrated } from "@/lib/client/local-store";
+import { defaultOrderPieces } from "@/lib/domain/specs";
 import { t } from "@/i18n";
 import type { CatalogProduct } from "@/types/catalog";
 import { addProductToList } from "./add-to-enquiry";
@@ -26,7 +27,7 @@ export function CardActions({ product, hideAllPrices }: { product: CatalogProduc
   const inList = hydrated && lines.some((l) => l.productId === product.id);
 
   const add = () =>
-    addProductToList({ ...product, imageUrl: product.images[0]?.url ?? null }, product.moq ?? 1, product.moq_unit, () => router.push("/enquiry"));
+    addProductToList({ ...product, imageUrl: product.images[0]?.url ?? null }, defaultOrderPieces(product), () => router.push("/enquiry"));
 
   return (
     <div className="relative z-10 mt-3 flex gap-2">
